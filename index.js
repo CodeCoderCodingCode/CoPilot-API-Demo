@@ -1,66 +1,42 @@
-
-//-----------------------------------------------------------------------------------------------Input
-document.addEventListener('DOMContentLoaded', (event) => {
+document.addEventListener('DOMContentLoaded', () => {
     const ownerField = document.getElementById('ownerField');
     const repoField = document.getElementById('repoField');
     const submitButton = document.getElementById('submitButton');
+    const copyButton = document.getElementById('copyButton');
     const responseField = document.getElementById('responseField');
 
-    //-------------------------------------------------------------------------------------------Submit Infos
-    submitButton.addEventListener('click', function() {
+    submitButton.addEventListener('click', async () => {
         const owner = ownerField.value.trim();
         const repo = repoField.value.trim();
-        ownerField.value = ''; // Clear the owner field
-        repoField.value = ''; // Clear the repo field
-
-        // Führe den API-Aufruf aus und zeige die Antwort an
-        getResponse(owner, repo).then(response => {
-            responseField.innerHTML = `<pre>${response}</pre>`;
-            copyButton.disabled = false; // Aktiviere den Kopieren-Button
-        }).catch(error => {
-            responseField.innerHTML = `<p>Fehler: ${error.message}</p>`;
-            copyButton.disabled = true; // Deaktiviere den Kopieren-Button
-        });
-    });
-        //---------------------------------------------------------------------------------------Form Response
-        getResponse(owner, repo).then(response => {
-            responseField.innerHTML = `<pre>${"Repo-Daten:\n"}, ${response}</pre>`;
-        }).catch(error => {
-            responseField.innerHTML = `<p>Fehler: ${error.message}</p>`;
-        });
-    });
-        //----------------------------------------------------------------------------------------Output
-    async function getResponse(owner, repo) {
-        const token = '############################################';               //-->>  !!UPDATE API KEY!!
-        const url = `https://api.github.com/repos/${owner}/${repo}`;
-
-        const response = await fetch(url, {
-            method: 'GET',
-            headers: {
-                'Accept': 'application/vnd.github.v3+json',
-                'Authorization': `Bearer ${token}`
-            }
-        });
-
-        if (!response.ok) {
-            throw new Error(`Netzwerkantwort war nicht ok: ${response.status} ${response.statusText}`);
+        copyButton.disabled = true;
+        if (!owner || !repo) {
+            responseField.textContent = 'Bitte Repo-Ersteller und Repository eingeben.';
+            return;
         }
+        submitButton.disabled = true;
+        responseField.textContent = 'Lädt…';
+        try {
+            const response = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, {
+                headers: { Accept: 'application/vnd.github+json' }
+            });
+            if (!response.ok) throw new Error(`GitHub: ${response.status} ${response.statusText}`);
+            const pre = document.createElement('pre');
+            pre.textContent = JSON.stringify(await response.json(), null, 2);
+            responseField.replaceChildren(pre);
+            copyButton.disabled = false;
+        } catch (error) {
+            responseField.textContent = `Fehler: ${error.message}`;
+        } finally {
+            submitButton.disabled = false;
+        }
+    });
 
-        const data = await response.json();
-        return JSON.stringify(data, null, 2);
-
-};
-
-//Copy Infos
-copyButton.addEventListener('click', function() {
-    const responseText = responseField.innerText;
-    if (responseText) {
-        navigator.clipboard.writeText(responseText).then(() => {
+    copyButton.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(responseField.textContent);
             alert('Antwort wurde kopiert!');
-        }).catch(err => {
-            alert('Fehler beim Kopieren: ' + err);
-        });
-    } else {
-        alert('Keine Antwort zum Kopieren vorhanden.');
-    }
+        } catch (error) {
+            alert(`Fehler beim Kopieren: ${error.message}`);
+        }
+    });
 });
